@@ -1,0 +1,150 @@
+// Prisma 6.2+ (SQLite connector stores enums as strings; schema enums are supported)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CITIZEN
+  OFFICIAL
+  ADMIN
+}
+
+enum SuggestionStatus {
+  UNDER_REVIEW
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+enum SuggestionCategory {
+  ROADS
+  SANITATION
+  WATER
+  ELECTRICITY
+  PUBLIC_SAFETY
+  PARKS
+  HEALTH
+  EDUCATION
+  OTHER
+}
+
+model Department {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  wardArea    String?
+  description String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // Officials assigned to this department.
+  officials   User[]
+  suggestions Suggestion[]
+
+  // Category mapping seed will create one primary department per category.
+  categories  DepartmentCategoryMap[]
+}
+
+model DepartmentCategoryMap {
+  id           String             @id @default(cuid())
+  category     SuggestionCategory @unique
+  departmentId String
+  department   Department         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  createdAt    DateTime           @default(now())
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(CITIZEN)
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  suggestions  Suggestion[] @relation("SubmittedSuggestions")
+  upvotes      Upvote[]
+  replies      Reply[]
+  statusLogs   StatusLog[]  @relation("StatusChangedBy")
+}
+
+model Suggestion {
+  id           String             @id @default(cuid())
+  title        String
+  description  String
+  category     SuggestionCategory
+  status       SuggestionStatus   @default(UNDER_REVIEW)
+  isAnonymous  Boolean            @default(false)
+  photoUrl     String?
+  location     String?            // Free-text address/landmark (MVP)
+  latitude     Float?
+  longitude    Float?
+  upvoteCount  Int                @default(0) // Denormalized for feed sorting; update transactionally
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  authorId     String?
+  author       User?              @relation("SubmittedSuggestions", fields: [authorId], references: [id], onDelete: SetNull)
+
+  departmentId String?
+  department   Department?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  upvotes      Upvote[]
+  replies      Reply[]
+  statusLogs   StatusLog[]
+
+  @@index([status, createdAt])
+  @@index([category, createdAt])
+  @@index([departmentId, createdAt])
+  @@index([upvoteCount])
+}
+
+model Upvote {
+  id           String     @id @default(cuid())
+  userId       String
+  suggestionId String
+  createdAt    DateTime   @default(now())
+
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  suggestion   Suggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, suggestionId]) // One upvote per user per suggestion
+}
+
+model Reply {
+  id           String     @id @default(cuid())
+  message      String
+  isOfficial   Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+
+  suggestionId String
+  suggestion   Suggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+
+  authorId     String
+  author       User       @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([suggestionId, createdAt])
+}
+
+model StatusLog {
+  id           String            @id @default(cuid())
+  fromStatus   SuggestionStatus?
+  toStatus     SuggestionStatus
+  note         String?
+  createdAt    DateTime          @default(now())
+
+  suggestionId String
+  suggestion   Suggestion        @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+
+  changedById  String
+  changedBy    User              @relation("StatusChangedBy", fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([suggestionId, createdAt])
+}
