@@ -1,13 +1,69 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
-import { ArrowRight, MessageSquarePlus, ShieldCheck, Users } from 'lucide-react';
 import Preloader from './components/common/Preloader';
-import {
-  APP_NAME,
-  APP_TAGLINE,
-  PRELOADER_MIN_DURATION_MS,
-  PRELOADER_SESSION_KEY,
-} from './lib/constants';
+import Spinner from './components/common/Spinner';
+import PublicHome from './pages/PublicHome';
+import { PRELOADER_MIN_DURATION_MS, PRELOADER_SESSION_KEY } from './lib/constants';
+import { useAuth } from './context/AuthContext';
+
+// The administration console is code-split so the public site stays lightweight.
+const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
+const ProtectedRoute = lazy(() => import('./components/admin/ProtectedRoute'));
+const AdminLogin = lazy(() => import('./pages/admin/AdminLogin'));
+const DashboardOverview = lazy(() => import('./pages/admin/DashboardOverview'));
+const AdminSuggestions = lazy(() => import('./pages/admin/AdminSuggestions'));
+const AdminDepartments = lazy(() => import('./pages/admin/AdminDepartments'));
+
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const Suggestions = lazy(() => import('./pages/Suggestions'));
+const SubmitSuggestion = lazy(() => import('./pages/SubmitSuggestion'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-surface-canvas px-4">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <Spinner size="lg" label="Loading page" className="text-primary" />
+        <p className="text-sm font-medium text-ink-muted">Loading…</p>
+      </div>
+    </div>
+  );
+}
+
+function FullPageSpinner({ label = 'Loading…' }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-surface-canvas px-4">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <Spinner size="lg" label={label} className="text-primary" />
+        <p className="text-sm font-medium text-ink-muted">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+function roleHome(role) {
+  if (role === 'ADMIN' || role === 'OFFICIAL') return '/dashboard';
+  return '/';
+}
+
+function HomeGate() {
+  const { status, user } = useAuth();
+  if (status === 'loading') return <FullPageSpinner label="Restoring your session..." />;
+  if (status !== 'authenticated' || !user) return <Navigate to="/login" replace />;
+  if (user.role === 'ADMIN' || user.role === 'OFFICIAL') return <Navigate to="/dashboard" replace />;
+  return <PublicHome />;
+}
+
+function PublicOnlyRoute({ children }) {
+  const { status, user } = useAuth();
+  if (status === 'loading') return <FullPageSpinner label="Restoring your session..." />;
+  if (status === 'authenticated' && user) {
+    return <Navigate to={roleHome(user.role)} replace />;
+  }
+  return children;
+}
 
 function shouldShowPreloader() {
   if (typeof window === 'undefined') return true;
@@ -33,12 +89,12 @@ export default function App() {
   const [showPreloader] = useState(() => shouldShowPreloader());
   const [appReady, setAppReady] = useState(false);
   const [minTimeElapsed, setMinTimeElapsed] = useState(!showPreloader);
+  const { status: authStatus } = useAuth();
 
   useEffect(() => {
-    // Phase 1 bootstrap: no API/auth to await yet, so the app is ready on mount.
-    // In later phases this can wait for auth/session hydration.
-    setAppReady(true);
-  }, []);
+    // App is ready once auth session restore has settled (or there is no session to restore).
+    if (authStatus !== 'loading') setAppReady(true);
+  }, [authStatus]);
 
   useEffect(() => {
     if (!showPreloader) return undefined;
@@ -50,6 +106,9 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [showPreloader]);
 
+  // When a preloader was already shown this session, still block on auth restore
+  // to avoid a flash of the wrong page.
+  const isSessionRestoreBlocking = !showPreloader && authStatus === 'loading';
   const isPreloaderVisible = showPreloader && (!appReady || !minTimeElapsed);
 
   useEffect(() => {
@@ -60,139 +119,105 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-surface-canvas text-ink">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[110] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-modal"
+      >
+        Skip to main content
+      </a>
+
       <AnimatePresence>{isPreloaderVisible && <Preloader />}</AnimatePresence>
 
-      {/* Phase 1 shell: verifies Tailwind tokens + layout foundation. Full pages come in later phases. */}
-      <div className="flex min-h-screen flex-col">
-        <header className="sticky top-0 z-40 border-b border-border/80 bg-white/95 backdrop-blur">
-          <div className="container-page flex h-16 items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
-                <MessageSquarePlus className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <div className="leading-tight">
-                <p className="text-sm font-semibold text-primary">{APP_NAME}</p>
-                <p className="text-xs text-ink-muted">Local Governance Portal</p>
-              </div>
-            </div>
+      {isSessionRestoreBlocking ? (
+        <FullPageSpinner label="Restoring your session..." />
+      ) : (
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/" element={<HomeGate />} />
 
-            <nav aria-label="Primary" className="hidden items-center gap-6 text-sm font-medium text-ink-muted md:flex">
-              <span className="text-primary">Home</span>
-              <span className="cursor-default">Public Suggestions</span>
-              <span className="cursor-default">Track Status</span>
-            </nav>
+            <Route
+              path="/login"
+              element={
+                <PublicOnlyRoute>
+                  <Login />
+                </PublicOnlyRoute>
+              }
+            />
+            <Route
+              path="/register"
+              element={
+                <PublicOnlyRoute>
+                  <Register />
+                </PublicOnlyRoute>
+              }
+            />
 
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                className="hidden rounded-lg px-3 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary-50 sm:inline-flex"
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-800"
-              >
-                Submit a Suggestion
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-        </header>
+            <Route
+              path="/suggestions"
+              element={
+                <ProtectedRoute>
+                  <Suggestions />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/submit"
+              element={
+                <ProtectedRoute>
+                  <SubmitSuggestion />
+                </ProtectedRoute>
+              }
+            />
 
-        <main id="main-content" className="flex-1">
-          <section className="border-b border-border bg-white">
-            <div className="container-page grid gap-10 py-14 lg:grid-cols-2 lg:items-center lg:py-20">
-              <div>
-                <p className="inline-flex items-center rounded-full border border-accent-200 bg-accent-50 px-3 py-1 text-xs font-semibold tracking-wide text-accent-700">
-                  Built for transparent local governance
-                </p>
-                <h1 className="mt-5 max-w-xl text-balance text-4xl font-bold tracking-tight text-primary sm:text-5xl">
-                  Your voice can shape a better community.
-                </h1>
-                <p className="mt-5 max-w-xl text-base leading-7 text-ink-muted sm:text-lg">
-                  {APP_TAGLINE} Submit ideas, report civic issues, and follow progress as
-                  local officials review and respond.
-                </p>
-                <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-800"
-                  >
-                    Submit a Suggestion
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-2 rounded-lg border border-border bg-white px-5 py-3 text-sm font-semibold text-primary transition-colors hover:bg-surface-muted"
-                  >
-                    Browse Public Suggestions
-                  </button>
-                </div>
-                <p className="mt-4 text-sm text-ink-subtle">
-                  Phase 1 foundation: setup, design tokens, and preloader are active.
-                </p>
-              </div>
+            <Route path="/admin/login" element={<Navigate to="/login" replace />} />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute roles={['ADMIN', 'OFFICIAL']}>
+                  <AdminLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<Navigate to="/admin/dashboard" replace />} />
+              <Route path="dashboard" element={<DashboardOverview />} />
+              <Route path="suggestions" element={<AdminSuggestions />} />
+              <Route
+                path="departments"
+                element={
+                  <ProtectedRoute roles={['ADMIN']}>
+                    <AdminDepartments />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+            </Route>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="card-surface p-5">
-                  <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-accent-50 text-accent-700">
-                    <MessageSquarePlus className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <h2 className="text-base font-semibold text-primary">Submit with clarity</h2>
-                  <p className="mt-2 text-sm leading-6 text-ink-muted">
-                    Share suggestions with category, location, and details that help officials act.
-                  </p>
-                </div>
-                <div className="card-surface p-5">
-                  <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-primary-50 text-primary">
-                    <Users className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <h2 className="text-base font-semibold text-primary">Community visibility</h2>
-                  <p className="mt-2 text-sm leading-6 text-ink-muted">
-                    Public suggestions and upvotes surface the issues that matter most to residents.
-                  </p>
-                </div>
-                <div className="card-surface p-5 sm:col-span-2">
-                  <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-status-resolved-bg text-status-resolved">
-                    <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <h2 className="text-base font-semibold text-primary">Track official action</h2>
-                  <p className="mt-2 max-w-lg text-sm leading-6 text-ink-muted">
-                    Follow each suggestion from review to resolution with clear status updates and
-                    official responses.
-                  </p>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <span className="inline-flex items-center rounded-full bg-status-review-bg px-2.5 py-1 text-xs font-medium text-status-review ring-1 ring-inset ring-amber-200">
-                      Under Review
-                    </span>
-                    <span className="inline-flex items-center rounded-full bg-status-progress-bg px-2.5 py-1 text-xs font-medium text-status-progress ring-1 ring-inset ring-blue-200">
-                      In Progress
-                    </span>
-                    <span className="inline-flex items-center rounded-full bg-status-resolved-bg px-2.5 py-1 text-xs font-medium text-status-resolved ring-1 ring-inset ring-green-200">
-                      Resolved
-                    </span>
-                    <span className="inline-flex items-center rounded-full bg-status-rejected-bg px-2.5 py-1 text-xs font-medium text-status-rejected ring-1 ring-inset ring-red-200">
-                      Rejected
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-        </main>
+            {/* Role-aware dashboard route (used by login redirect / nav) */}
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute roles={['ADMIN', 'OFFICIAL']}>
+                  <AdminLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<DashboardOverview />} />
+              <Route path="suggestions" element={<AdminSuggestions />} />
+              <Route
+                path="departments"
+                element={
+                  <ProtectedRoute roles={['ADMIN']}>
+                    <AdminDepartments />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Route>
 
-        <footer className="border-t border-border bg-white">
-          <div className="container-page flex flex-col gap-3 py-6 text-sm text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-            <p>© {new Date().getFullYear()} {APP_NAME}. For community use.</p>
-            <div className="flex items-center gap-4">
-              <span className="cursor-default hover:text-primary">Contact</span>
-              <span className="cursor-default hover:text-primary">Privacy Policy</span>
-              <span className="cursor-default hover:text-primary">Terms</span>
-            </div>
-          </div>
-        </footer>
-      </div>
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
+      )}
     </div>
   );
 }

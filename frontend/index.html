@@ -3,14 +3,35 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Digital Suggestion Box for Local Governance - submit suggestions and feedback to local governing bodies." />
+    <meta
+      name="description"
+      content="Digital Suggestion Box for local governance — submit suggestions and civic feedback to local governing bodies, then track their status."
+    />
+    <meta name="theme-color" content="#0B2545" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Apply the saved theme before first paint to avoid a light flash.
+      (function () {
+        try {
+          var stored = window.localStorage.getItem('dsb_theme');
+          var dark = stored
+            ? stored === 'dark'
+            : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.classList.toggle('dark', dark);
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        } catch (error) {
+          // Theme still defaults to light when storage is unavailable.
+        }
+      })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <title>Digital Suggestion Box</title>
+    <title>Digital Suggestion Box | Local Governance Portal</title>
   </head>
   <body>
     <div id="root"></div>

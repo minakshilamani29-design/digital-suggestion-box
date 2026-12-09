@@ -2,30 +2,77 @@
 @tailwind components;
 @tailwind utilities;
 
+/* -------------------------------------------------------------------------
+   Civic design tokens
+   Palette: primary #1E3A8A, accent #0D9488, background #F8FAFC, surface #FFFFFF,
+   text #0F172A, text-muted #64748B, border #E2E8F0.
+   Values live here (and in tailwind.config.js) so the system stays coherent.
+   ------------------------------------------------------------------------- */
 @layer base {
   :root {
-    color: #0f172a;
-    background-color: #f8fafc;
+    color-scheme: light;
+
+    /* Semantic palette (space-separated RGB for Tailwind alpha support). */
+    --color-surface: 255 255 255; /* #FFFFFF */
+    --color-surface-muted: 248 250 252; /* #F8FAFC */
+    --color-surface-canvas: 248 250 252; /* #F8FAFC background */
+    --color-ink: 15 23 42; /* #0F172A */
+    --color-ink-muted: 100 116 139; /* #64748B */
+    --color-ink-subtle: 100 116 139; /* #64748B */
+    --color-border: 226 232 240; /* #E2E8F0 */
+    --color-border-strong: 203 213 225; /* #CBD5E1 */
+
+    --focus-ring: 13 148 136; /* accent #0D9488 */
+
+    color: rgb(var(--color-ink));
+    background-color: rgb(var(--color-surface-canvas));
     font-family: Inter, ui-sans-serif, system-ui, sans-serif;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
+  .dark {
+    color-scheme: dark;
+
+    --color-surface: 15 34 56;
+    --color-surface-muted: 12 27 45;
+    --color-surface-canvas: 8 20 34;
+    --color-ink: 226 234 242;
+    --color-ink-muted: 175 190 206;
+    --color-ink-subtle: 148 163 184;
+    --color-border: 45 64 87;
+    --color-border-strong: 65 88 114;
+
+    --focus-ring: 94 234 212;
+  }
+
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+    background-color: rgb(var(--color-surface-canvas));
   }
 
   body {
     margin: 0;
     min-width: 320px;
     min-height: 100vh;
-    background: #f8fafc;
-    color: #0f172a;
+    background: rgb(var(--color-surface-canvas));
+    color: rgb(var(--color-ink));
+    font-size: 16px;
+    line-height: 1.6;
   }
 
   * {
-    border-color: #e2e8f0;
+    border-color: rgb(var(--color-border));
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    line-height: 1.2;
+    letter-spacing: -0.015em;
   }
 
   a {
@@ -40,15 +87,16 @@
     font: inherit;
   }
 
-  /* Accessible, consistent focus treatment */
-  :where(a, button, input, select, textarea, [role='button'], [tabindex]):focus-visible {
-    outline: 2px solid #0f9d8a;
+  /* A single, highly visible focus treatment across the portal. */
+  :where(a, button, input, select, textarea, summary, [role='button'], [tabindex]):focus-visible {
+    outline: 2px solid rgb(var(--focus-ring));
     outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgb(var(--focus-ring) / 0.16);
   }
 
   ::selection {
-    background: #d2f2ed;
-    color: #12263d;
+    background: rgb(13 148 136 / 0.2);
+    color: inherit;
   }
 }
 
@@ -57,8 +105,81 @@
     @apply mx-auto w-full max-w-content px-4 sm:px-6 lg:px-8;
   }
 
+  /* 56px on mobile, 96px on desktop. */
+  .section-padding {
+    @apply py-14 lg:py-24;
+  }
+
   .card-surface {
     @apply rounded-xl border border-border bg-surface shadow-card;
+  }
+
+  .prose-measure {
+    max-width: 65ch;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-primary {
+    @apply bg-primary text-white shadow-sm hover:bg-primary-800 active:bg-primary-900;
+  }
+
+  .btn-secondary {
+    @apply border border-border-strong bg-surface text-primary shadow-sm hover:border-primary/30 hover:bg-surface-muted;
+  }
+
+  .btn-ghost {
+    @apply text-primary hover:bg-surface-muted;
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-sm font-semibold text-ink;
+  }
+
+  .field-hint {
+    @apply mt-1.5 text-xs leading-5 text-ink-subtle;
+  }
+
+  .field-error {
+    @apply mt-1.5 flex items-start gap-1.5 text-xs font-medium leading-5 text-danger;
+  }
+
+  .input-control {
+    @apply w-full rounded-lg border border-border-strong bg-surface px-3.5 py-2.5 text-base text-ink shadow-sm transition-colors placeholder:text-ink-subtle hover:border-primary/40 focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15;
+  }
+
+  .input-invalid {
+    @apply border-danger/70 hover:border-danger focus:border-danger focus:ring-danger/15;
+  }
+
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.14em] text-accent-700;
+  }
+
+  /* Glassmorphism is limited to the sticky header, and kept very subtle. */
+  .header-surface {
+    background-color: rgb(var(--color-surface) / 0.92);
+    backdrop-filter: blur(10px) saturate(1.1);
+    -webkit-backdrop-filter: blur(10px) saturate(1.1);
+  }
+
+  .dark .header-surface {
+    background-color: rgb(var(--color-surface) / 0.9);
+  }
+
+  /* A clean, nearly-white top wash instead of an animated mesh. */
+  .hero-surface {
+    background-image:
+      radial-gradient(60% 80% at 12% 0%, rgb(13 148 136 / 0.08) 0%, transparent 62%),
+      linear-gradient(180deg, #f8fafc 0%, #ffffff 72%);
+  }
+
+  .dark .hero-surface {
+    background-image:
+      radial-gradient(60% 80% at 12% 0%, rgb(94 234 212 / 0.08) 0%, transparent 62%),
+      linear-gradient(180deg, #0b1c30 0%, #081422 100%);
   }
 }
 
@@ -68,10 +189,179 @@
   }
 }
 
-/* Reduced-motion fallback for non-Framer CSS animations (preloader progress bar). */
+/* -------------------------------------------------------------------------
+   Loading and data-table finishes
+   ------------------------------------------------------------------------- */
+.skeleton-pulse {
+  background-color: rgb(226 232 240 / 0.85);
+  animation: skeleton-pulse 1.8s ease-in-out infinite;
+}
+
+.dark .skeleton-pulse {
+  background-color: rgb(148 163 184 / 0.16);
+}
+
+.table-zebra tbody tr {
+  transition: background-color 150ms ease;
+}
+
+.table-zebra tbody tr:nth-child(even) {
+  background-color: rgb(var(--color-surface-muted) / 0.62);
+}
+
+.table-zebra tbody tr:hover {
+  background-color: rgb(var(--color-surface-muted));
+}
+
+/* Native disclosure accordion used by the transparency section. */
+.faq-summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq-summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-chevron {
+  transition: transform 150ms ease;
+}
+
+details[open] .faq-chevron {
+  transform: rotate(180deg);
+}
+
+/* -------------------------------------------------------------------------
+   Dark-mode tint corrections
+   Semantic surface/ink/border tokens retheme automatically. These overrides
+   adjust the few fixed light tints used by badges, icon tiles and chips.
+   ------------------------------------------------------------------------- */
+.dark .text-primary {
+  color: #e8f1f9;
+}
+
+.dark .bg-primary-50 {
+  background-color: rgb(148 163 184 / 0.12);
+}
+
+.dark .hover\:bg-primary-50:hover {
+  background-color: rgb(148 163 184 / 0.16);
+}
+
+.dark .bg-primary-100 {
+  background-color: rgb(148 163 184 / 0.2);
+}
+
+.dark .bg-accent-50 {
+  background-color: rgb(94 234 212 / 0.12);
+}
+
+.dark .bg-accent-100 {
+  background-color: rgb(94 234 212 / 0.18);
+}
+
+.dark .text-accent-600 {
+  color: #5eead4;
+}
+
+.dark .text-accent-700 {
+  color: #5eead4;
+}
+
+.dark .text-accent-800 {
+  color: #99f6e4;
+}
+
+.dark .bg-status-pending-bg {
+  background-color: rgb(148 163 184 / 0.16);
+}
+
+.dark .text-status-pending {
+  color: #cbd5e1;
+}
+
+.dark .bg-status-review-bg {
+  background-color: rgb(217 119 6 / 0.16);
+}
+
+.dark .text-status-review {
+  color: #fcd34d;
+}
+
+.dark .bg-status-progress-bg {
+  background-color: rgb(2 132 199 / 0.16);
+}
+
+.dark .text-status-progress {
+  color: #7dd3fc;
+}
+
+.dark .bg-status-resolved-bg {
+  background-color: rgb(22 163 74 / 0.16);
+}
+
+.dark .text-status-resolved {
+  color: #86efac;
+}
+
+.dark .bg-status-rejected-bg {
+  background-color: rgb(220 38 38 / 0.16);
+}
+
+.dark .text-status-rejected {
+  color: #fca5a5;
+}
+
+.dark .bg-danger-soft {
+  background-color: rgb(220 38 38 / 0.14);
+}
+
+.dark .text-danger {
+  color: #fca5a5;
+}
+
+.dark .bg-white {
+  background-color: #0f2238;
+}
+
+.dark .bg-white\/70 {
+  background-color: rgb(15 34 56 / 0.7);
+}
+
+.dark .bg-slate-100 {
+  background-color: rgb(148 163 184 / 0.14);
+}
+
+.dark .bg-slate-200\/80 {
+  background-color: rgb(148 163 184 / 0.16);
+}
+
+.dark .bg-slate-200\/60 {
+  background-color: rgb(148 163 184 / 0.12);
+}
+
+.dark .card-surface {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.03),
+    0 12px 30px rgb(0 0 0 / 0.28);
+}
+
+/* -------------------------------------------------------------------------
+   Reduced motion
+   ------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
-  .motion-safe-only {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .motion-safe-only,
+  .skeleton-pulse,
+  .animate-preloader-progress {
     animation: none !important;
     transition: none !important;
+  }
+
+  .faq-chevron {
+    transition: none;
   }
 }

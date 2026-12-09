@@ -12,10 +12,7 @@ export function Skeleton({ className = '' }) {
   return (
     <div
       aria-hidden="true"
-      className={cx(
-        'animate-pulse rounded-md bg-slate-200/80 motion-safe-only',
-        className,
-      )}
+      className={cx('skeleton-pulse motion-safe-only rounded-md', className)}
     />
   );
 }

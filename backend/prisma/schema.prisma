@@ -1,10 +1,9 @@
-// Prisma 6.2+ (SQLite connector stores enums as strings; schema enums are supported)
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -15,8 +14,8 @@ enum Role {
 }
 
 enum SuggestionStatus {
-  UNDER_REVIEW
-  IN_PROGRESS
+  PENDING
+  IN_REVIEW
   RESOLVED
   REJECTED
 }
@@ -80,13 +79,16 @@ model Suggestion {
   title        String
   description  String
   category     SuggestionCategory
-  status       SuggestionStatus   @default(UNDER_REVIEW)
+  status       SuggestionStatus   @default(PENDING)
   isAnonymous  Boolean            @default(false)
   photoUrl     String?
   location     String?            // Free-text address/landmark (MVP)
   latitude     Float?
   longitude    Float?
   upvoteCount  Int                @default(0) // Denormalized for feed sorting; update transactionally
+  submitterName  String?
+  submitterEmail String?
+  adminResponse  String?
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
