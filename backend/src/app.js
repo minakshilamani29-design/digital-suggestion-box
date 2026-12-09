@@ -12,16 +12,17 @@ import { errorHandler, notFoundHandler } from './utils/http.js';
 
 export const app = express();
 
+const corsOptions = {
+  origin: env.clientOrigins,
+  credentials: true,
+  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+};
+
 app.disable('x-powered-by');
 app.use(helmet());
-app.use(
-  cors({
-    origin: env.clientOrigins,
-    credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-  }),
-);
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/v1/health', (_req, res) => {
